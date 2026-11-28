@@ -19,13 +19,13 @@ The modules deploy the public Docker Hub images `cuesoft/cueprise` and `cuesoft/
 ```sh
 git clone https://github.com/cuesoftinc/cueprise-terraform-module.git
 cd cueprise-terraform-module
-cp examples/<target>/partner.tfvars.example partner.tfvars   # edit the values
+make tfvars CLOUD=<target>                                   # copies the example partner.tfvars: edit the values
 export TF_VAR_license_key='...'                              # never write it in a file
 export TF_VAR_partner_secrets='{"PAYSTACK_SECRET_KEY":"sk_live_..."}'   # optional
-CLOUD=<target> ./deploy.sh
+make deploy CLOUD=<target>
 ```
 
-`deploy.sh` creates a private, versioned state bucket in your account (gcp, aws, azure), runs `tofu` (or `terraform`) and prints the DNS records to create. On aws and azure it stops after the first apply, shows the records, and finishes once you press Enter (or run again with `DNS_READY=1`): certificates are issued only after your DNS holds them. `DRY_RUN=1` prints what would happen and calls nothing.
+`make deploy` runs `deploy.sh`, which creates a private, versioned state bucket in your account (gcp, aws, azure), runs `tofu` (or `terraform`) and prints the DNS records to create. On aws and azure it stops after the first apply, shows the records, and finishes once you press Enter (or run again with `make deploy CLOUD=<target> DNS_READY=1`): certificates are issued only after your DNS holds them. `make deploy CLOUD=<target> DRY_RUN=1` prints what would happen and calls nothing.
 
 To use a module directly instead:
 
@@ -75,11 +75,11 @@ Open `console_url` and sign in with `super_admin_email`. Check `ready_url`: it r
 
 ## Upgrade
 
-Raise `image_tag` and `console_image_tag` in `partner.tfvars` and run `CLOUD=<target> ./deploy.sh` again. The engine applies its database migrations at boot with one instance running.
+Raise `image_tag` and `console_image_tag` in `partner.tfvars` and run `make deploy CLOUD=<target>` again. The engine applies its database migrations at boot with one instance running.
 
 ## Rollback
 
-Set the previous tags and run `deploy.sh` again. Migrations only move forward: restore a database backup (Cloud SQL, RDS and Flexible Server keep automatic backups; for docker, back up the `pgdata` volume) if a release changed the schema.
+Set the previous tags and run `make deploy CLOUD=<target>` again. Migrations only move forward: restore a database backup (Cloud SQL, RDS and Flexible Server keep automatic backups; for docker, back up the `pgdata` volume) if a release changed the schema.
 
 ## Where things live
 
@@ -110,9 +110,12 @@ The scheduled jobs and their schedules are in `modules/contract/jobs.json`.
 ## Development
 
 ```sh
-scripts/check-contract.sh                     # cloud modules match modules/contract
-tofu -chdir=examples/<target> init -backend=false && tofu -chdir=examples/<target> validate
-tflint --config=.tflint.hcl --chdir=modules/<target>   # modules/contract has its own .tflint.hcl
+make help             # list the targets
+make check            # format, contract, validate and lint, all in one
+make contract-check   # cloud modules match modules/contract
+make validate         # init and validate every module and example
+make lint             # tflint on every module
+make fmt              # format the Terraform files
 ```
 
 ## License
