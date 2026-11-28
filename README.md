@@ -112,7 +112,7 @@ The scheduled jobs and their schedules are in `modules/contract/jobs.json`.
 ```sh
 scripts/check-contract.sh                     # cloud modules match modules/contract
 tofu -chdir=examples/<target> init -backend=false && tofu -chdir=examples/<target> validate
-tflint --chdir=modules/<target>
+tflint --config=.tflint.hcl --chdir=modules/<target>   # modules/contract has its own .tflint.hcl
 ```
 
 ## License
