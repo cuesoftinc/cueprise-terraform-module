@@ -84,7 +84,9 @@ locals {
   engine_env_text = join("\n", [for k in sort(keys(local.engine_all)) : "${k}='${local.engine_all[k]}'"])
   infra_env_text  = join("\n", [for k in sort(keys(local.infra_env)) : "${k}='${local.infra_env[k]}'"])
 
-  worker_env = { RENDER_ENGINE_URL = "http://engine:8080" }
+  worker_keys = ["APP_ENV", "DATABASE_URL", "DATABASE_POOL_MAX", "STORAGE_DRIVER", "STORAGE_BUCKET", "STORAGE_S3_ENDPOINT", "STORAGE_S3_REGION", "STORAGE_S3_PATH_STYLE", "STORAGE_S3_ACCESS_KEY_ID", "STORAGE_S3_SECRET_ACCESS_KEY", "SCHEDULER_SHARED_SECRET"]
+  worker_all  = merge({ for k in local.worker_keys : k => local.engine_all[k] }, { RENDER_ENGINE_URL = "http://engine:8080" })
+  worker_text = join("\n", [for k in sort(keys(local.worker_all)) : "${k}='${local.worker_all[k]}'"])
 
   compose = {
     name = var.name
@@ -131,13 +133,12 @@ locals {
         }
       }
       render = {
-        image       = local.engine_image
-        restart     = "unless-stopped"
-        entrypoint  = ["/usr/local/bin/render-media"]
-        command     = ["worker"]
-        env_file    = ["engine.env"]
-        environment = local.worker_env
-        depends_on  = { engine = { condition = "service_started" } }
+        image      = local.engine_image
+        restart    = "unless-stopped"
+        entrypoint = ["/usr/local/bin/render-media"]
+        command    = ["worker"]
+        env_file   = ["worker.env"]
+        depends_on = { engine = { condition = "service_started" } }
       }
       console = {
         image   = local.console_image
@@ -184,7 +185,13 @@ locals {
     }
 
     ${local.api_host} {
-      reverse_proxy engine:8080
+      @internal path /internal/*
+      handle @internal {
+        respond 404
+      }
+      handle {
+        reverse_proxy engine:8080
+      }
     }
 
     ${local.console_host} {
@@ -256,6 +263,13 @@ resource "local_sensitive_file" "engine_env" {
       error_message = "partner_config and partner_secrets values must not contain a single quote or a newline."
     }
   }
+}
+
+resource "local_sensitive_file" "worker_env" {
+  filename             = "${var.output_dir}/worker.env"
+  file_permission      = "0600"
+  directory_permission = "0700"
+  content              = local.worker_text
 }
 
 resource "local_sensitive_file" "infra_env" {
