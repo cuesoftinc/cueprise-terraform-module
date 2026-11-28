@@ -4,3 +4,4 @@
 partner.tfvars
 deploy/
 .terraform.lock.hcl.bak
+modules/**/.terraform.lock.hcl
