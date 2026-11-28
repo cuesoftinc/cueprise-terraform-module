@@ -84,7 +84,7 @@ locals {
   engine_env_text = join("\n", [for k in sort(keys(local.engine_all)) : "${k}='${local.engine_all[k]}'"])
   infra_env_text  = join("\n", [for k in sort(keys(local.infra_env)) : "${k}='${local.infra_env[k]}'"])
 
-  worker_keys = ["APP_ENV", "DATABASE_URL", "DATABASE_POOL_MAX", "STORAGE_DRIVER", "STORAGE_BUCKET", "STORAGE_S3_ENDPOINT", "STORAGE_S3_REGION", "STORAGE_S3_PATH_STYLE", "STORAGE_S3_ACCESS_KEY_ID", "STORAGE_S3_SECRET_ACCESS_KEY", "SCHEDULER_SHARED_SECRET"]
+  worker_keys = ["APP_ENV", "DATABASE_URL", "DATABASE_POOL_MAX", "STORAGE_DRIVER", "STORAGE_BUCKET", "STORAGE_S3_ENDPOINT", "STORAGE_S3_REGION", "STORAGE_S3_PATH_STYLE", "STORAGE_S3_ACCESS_KEY_ID", "STORAGE_S3_SECRET_ACCESS_KEY", "STORAGE_PUBLIC_URL_BASE", "SCHEDULER_SHARED_SECRET"]
   worker_all  = merge({ for k in local.worker_keys : k => local.engine_all[k] }, { RENDER_ENGINE_URL = "http://engine:8080" })
   worker_text = join("\n", [for k in sort(keys(local.worker_all)) : "${k}='${local.worker_all[k]}'"])
 
