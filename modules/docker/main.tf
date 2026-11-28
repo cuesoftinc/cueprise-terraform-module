@@ -245,9 +245,10 @@ resource "random_string" "minio_user" {
 }
 
 resource "local_sensitive_file" "engine_env" {
-  filename        = "${var.output_dir}/engine.env"
-  file_permission = "0600"
-  content         = local.engine_env_text
+  filename             = "${var.output_dir}/engine.env"
+  file_permission      = "0600"
+  directory_permission = "0700"
+  content              = local.engine_env_text
 
   lifecycle {
     precondition {
@@ -258,39 +259,45 @@ resource "local_sensitive_file" "engine_env" {
 }
 
 resource "local_sensitive_file" "infra_env" {
-  filename        = "${var.output_dir}/infra.env"
-  file_permission = "0600"
-  content         = local.infra_env_text
+  filename             = "${var.output_dir}/infra.env"
+  file_permission      = "0600"
+  directory_permission = "0700"
+  content              = local.infra_env_text
 }
 
 resource "local_sensitive_file" "scheduler_secret" {
-  filename        = "${var.output_dir}/secrets/scheduler_shared_secret"
-  file_permission = "0644"
-  content         = random_password.scheduler.result
+  filename             = "${var.output_dir}/secrets/scheduler_shared_secret"
+  file_permission      = "0600"
+  directory_permission = "0700"
+  content              = random_password.scheduler.result
 }
 
 resource "local_file" "compose" {
-  filename        = "${var.output_dir}/docker-compose.yml"
-  file_permission = "0644"
-  content         = yamlencode(local.compose)
+  filename             = "${var.output_dir}/docker-compose.yml"
+  file_permission      = "0644"
+  directory_permission = "0700"
+  content              = yamlencode(local.compose)
 }
 
 resource "local_file" "caddyfile" {
-  filename        = "${var.output_dir}/Caddyfile"
-  file_permission = "0644"
-  content         = local.caddyfile
+  filename             = "${var.output_dir}/Caddyfile"
+  file_permission      = "0644"
+  directory_permission = "0700"
+  content              = local.caddyfile
 }
 
 resource "local_file" "crontab" {
-  filename        = "${var.output_dir}/crontab"
-  file_permission = "0644"
-  content         = local.crontab
+  filename             = "${var.output_dir}/crontab"
+  file_permission      = "0644"
+  directory_permission = "0700"
+  content              = local.crontab
 }
 
 resource "local_file" "call_job" {
-  filename        = "${var.output_dir}/call-job.sh"
-  file_permission = "0755"
-  content         = <<-EOT
+  filename             = "${var.output_dir}/call-job.sh"
+  file_permission      = "0755"
+  directory_permission = "0700"
+  content              = <<-EOT
     #!/bin/sh
     # Calls one engine job with the shared secret: call-job <job> <timeout-seconds>
     exec curl -fsS -m "$2" -X POST \
