@@ -100,10 +100,11 @@ The scheduled jobs and their schedules are in `modules/contract/jobs.json`.
 - State holds generated passwords and your secrets: keep the state bucket private. The docker target writes `deploy/` (mode 0600 files): keep that directory private too.
 - Docker: only Caddy is exposed, and it answers 404 for `/internal/*`; the cron and render containers call the engine on the private network.
 - Memorystore (gcp) runs without TLS inside the private network because the engine has no setting for its private CA.
-- Azure Blob: the engine needs the container readable anonymously, so every file in it is public; the other targets expose only the `products/` prefix.
+- Azure Blob: the container is private. The engine's Azure Blob driver uses one container and cannot publish only `products/`, so product pictures load only if you set `public_product_images = true`, which makes every file in the container public. The other targets expose only the `products/` prefix.
 - EventBridge API destinations (aws) give up on a request after 5 seconds; long jobs keep running in the engine.
 - Azure Container Apps have no fixed outbound IP, so `static_egress` is refused there; docker uses the host's address.
-- The engine and the render worker share one scheduler secret; the engine has no separate render credential.
+- The engine and the render worker share one scheduler secret; the engine has no separate render credential. Each workload has its own identity and sees only the secrets it needs.
+- The engine connects to Postgres as the database owner: it has no separate migration user.
 - Docker Hub rate-limits anonymous pulls; set `engine_image` and `console_image` to a mirror in your own registry if you hit it.
 
 ## Development

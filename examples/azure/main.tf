@@ -68,6 +68,11 @@ variable "dns_confirmed" {
   default = false
 }
 
+variable "public_product_images" {
+  type    = bool
+  default = false
+}
+
 variable "subscription_id" {
   type = string
 }
@@ -75,18 +80,19 @@ variable "subscription_id" {
 module "cueprise" {
   source = "../../modules/azure"
 
-  domain            = var.domain
-  region            = var.region
-  image_tag         = var.image_tag
-  console_image_tag = var.console_image_tag
-  license_key       = var.license_key
-  company_name      = var.company_name
-  super_admin_email = var.super_admin_email
-  postgres_size     = var.postgres_size
-  static_egress     = var.static_egress
-  partner_config    = var.partner_config
-  partner_secrets   = var.partner_secrets
-  dns_confirmed     = var.dns_confirmed
+  domain                = var.domain
+  region                = var.region
+  image_tag             = var.image_tag
+  console_image_tag     = var.console_image_tag
+  license_key           = var.license_key
+  company_name          = var.company_name
+  super_admin_email     = var.super_admin_email
+  postgres_size         = var.postgres_size
+  static_egress         = var.static_egress
+  partner_config        = var.partner_config
+  partner_secrets       = var.partner_secrets
+  dns_confirmed         = var.dns_confirmed
+  public_product_images = var.public_product_images
 }
 
 output "api_url" {

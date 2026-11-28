@@ -71,7 +71,7 @@ locals {
       STORAGE_DRIVER             = "azblob"
       STORAGE_BUCKET             = azurerm_storage_container.files.name
       STORAGE_AZURE_ACCOUNT      = azurerm_storage_account.files.name
-      AZURE_CLIENT_ID            = azurerm_user_assigned_identity.apps.client_id
+      AZURE_CLIENT_ID            = azurerm_user_assigned_identity.apps["api"].client_id
       SCHEDULER_AUTH_MODE        = "shared-secret"
       RENDER_DISPATCH            = "pull"
       RENDER_ENGINE_URL          = local.api_url
@@ -84,7 +84,7 @@ locals {
   engine_image = "${var.engine_image}:${var.image_tag}"
 
   worker_keys         = ["APP_ENV", "DATABASE_POOL_MAX", "STORAGE_DRIVER", "STORAGE_BUCKET", "STORAGE_AZURE_ACCOUNT", "AZURE_CLIENT_ID", "RENDER_ENGINE_URL"]
-  worker_plain        = { for k in local.worker_keys : k => local.engine_plain[k] }
+  worker_plain        = merge({ for k in local.worker_keys : k => local.engine_plain[k] }, { AZURE_CLIENT_ID = azurerm_user_assigned_identity.apps["render"].client_id })
   worker_secret_names = toset(["DATABASE_URL", "SCHEDULER_SHARED_SECRET"])
 }
 
@@ -243,14 +243,14 @@ resource "azurerm_managed_redis" "main" {
   }
 }
 
-# Storage: the engine's azblob driver needs the container readable anonymously, so every blob in it is public. Writes need the identity: shared keys are off.
+# Storage: private by default; public_product_images opens the whole container because the engine's azblob driver uses one container. Shared keys are off.
 resource "azurerm_storage_account" "files" {
   name                            = local.storage_name
   resource_group_name             = azurerm_resource_group.main.name
   location                        = azurerm_resource_group.main.location
   account_tier                    = "Standard"
   account_replication_type        = "ZRS"
-  allow_nested_items_to_be_public = true
+  allow_nested_items_to_be_public = var.public_product_images
   min_tls_version                 = "TLS1_2"
   shared_access_key_enabled       = false
 }
@@ -258,20 +258,33 @@ resource "azurerm_storage_account" "files" {
 resource "azurerm_storage_container" "files" {
   name                  = "files"
   storage_account_id    = azurerm_storage_account.files.id
-  container_access_type = "blob"
+  container_access_type = var.public_product_images ? "blob" : "private"
 }
 
-# Identity and secrets: one identity reads Key Vault and writes the container.
+# Identity and secrets: one identity per workload; only the engine reads every secret.
+locals {
+  identities = {
+    api    = { vault_wide = true, secrets = [], storage = true }
+    render = { vault_wide = false, secrets = ["DATABASE_URL", "SCHEDULER_SHARED_SECRET"], storage = true }
+    jobs   = { vault_wide = false, secrets = ["SCHEDULER_SHARED_SECRET"], storage = false }
+  }
+  secret_grants = merge([
+    for id, v in local.identities : { for k in v.secrets : "${id}/${k}" => { identity = id, secret = k } }
+  ]...)
+}
+
 resource "azurerm_user_assigned_identity" "apps" {
-  name                = var.name
+  for_each            = local.identities
+  name                = "${var.name}-${each.key}"
   resource_group_name = azurerm_resource_group.main.name
   location            = azurerm_resource_group.main.location
 }
 
 resource "azurerm_role_assignment" "storage" {
+  for_each             = { for k, v in local.identities : k => v if v.storage }
   scope                = azurerm_storage_account.files.id
   role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = azurerm_user_assigned_identity.apps.principal_id
+  principal_id         = azurerm_user_assigned_identity.apps[each.key].principal_id
 }
 
 resource "azurerm_key_vault" "main" {
@@ -287,7 +300,14 @@ resource "azurerm_key_vault" "main" {
 resource "azurerm_role_assignment" "vault_reader" {
   scope                = azurerm_key_vault.main.id
   role_definition_name = "Key Vault Secrets User"
-  principal_id         = azurerm_user_assigned_identity.apps.principal_id
+  principal_id         = azurerm_user_assigned_identity.apps["api"].principal_id
+}
+
+resource "azurerm_role_assignment" "secret_reader" {
+  for_each             = local.secret_grants
+  scope                = azurerm_key_vault_secret.s[each.value.secret].resource_manager_id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_user_assigned_identity.apps[each.value.identity].principal_id
 }
 
 resource "azurerm_role_assignment" "vault_writer" {
@@ -335,7 +355,7 @@ resource "azurerm_container_app" "api" {
 
   identity {
     type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.apps.id]
+    identity_ids = [azurerm_user_assigned_identity.apps["api"].id]
   }
 
   dynamic "secret" {
@@ -343,7 +363,7 @@ resource "azurerm_container_app" "api" {
     content {
       name                = local.secret_ref[secret.key]
       key_vault_secret_id = azurerm_key_vault_secret.s[secret.key].versionless_id
-      identity            = azurerm_user_assigned_identity.apps.id
+      identity            = azurerm_user_assigned_identity.apps["api"].id
     }
   }
 
@@ -438,7 +458,7 @@ resource "azurerm_container_app" "render" {
 
   identity {
     type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.apps.id]
+    identity_ids = [azurerm_user_assigned_identity.apps["render"].id]
   }
 
   dynamic "secret" {
@@ -446,7 +466,7 @@ resource "azurerm_container_app" "render" {
     content {
       name                = local.secret_ref[secret.key]
       key_vault_secret_id = azurerm_key_vault_secret.s[secret.key].versionless_id
-      identity            = azurerm_user_assigned_identity.apps.id
+      identity            = azurerm_user_assigned_identity.apps["render"].id
     }
   }
 
@@ -480,7 +500,7 @@ resource "azurerm_container_app" "render" {
     }
   }
 
-  depends_on = [azurerm_role_assignment.vault_reader]
+  depends_on = [azurerm_role_assignment.secret_reader]
 }
 
 # Scheduled jobs: Azure has no HTTP cron, so each job is a Container Apps Job that runs curl on the cron schedule (UTC).
@@ -495,13 +515,13 @@ resource "azurerm_container_app_job" "job" {
 
   identity {
     type         = "UserAssigned"
-    identity_ids = [azurerm_user_assigned_identity.apps.id]
+    identity_ids = [azurerm_user_assigned_identity.apps["jobs"].id]
   }
 
   secret {
     name                = "scheduler-shared-secret"
     key_vault_secret_id = azurerm_key_vault_secret.s["SCHEDULER_SHARED_SECRET"].versionless_id
-    identity            = azurerm_user_assigned_identity.apps.id
+    identity            = azurerm_user_assigned_identity.apps["jobs"].id
   }
 
   schedule_trigger_config {
@@ -526,7 +546,7 @@ resource "azurerm_container_app_job" "job" {
     }
   }
 
-  depends_on = [azurerm_role_assignment.vault_reader]
+  depends_on = [azurerm_role_assignment.secret_reader]
 }
 
 # Custom domains: bound on the second apply, after the partner created the CNAME and asuid TXT records.

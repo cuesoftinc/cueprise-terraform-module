@@ -362,35 +362,49 @@ data "aws_iam_policy_document" "ecs_assume" {
   }
 }
 
+locals {
+  execution_secrets = {
+    api     = [for s in aws_secretsmanager_secret.s : s.arn]
+    render  = [aws_secretsmanager_secret.s["DATABASE_URL"].arn, aws_secretsmanager_secret.s["SCHEDULER_SHARED_SECRET"].arn]
+    console = []
+  }
+}
+
+# Each service has its own execution role, and only the engine reads every secret.
 resource "aws_iam_role" "execution" {
-  name_prefix        = "${var.name}-exec-"
+  for_each           = local.execution_secrets
+  name_prefix        = "${var.name}-${each.key}-exec-"
   assume_role_policy = data.aws_iam_policy_document.ecs_assume.json
 }
 
 resource "aws_iam_role_policy_attachment" "execution" {
-  role       = aws_iam_role.execution.name
+  for_each   = local.execution_secrets
+  role       = aws_iam_role.execution[each.key].name
   policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"
 }
 
 resource "aws_iam_role_policy" "execution_secrets" {
-  role = aws_iam_role.execution.id
+  for_each = { for k, v in local.execution_secrets : k => v if length(v) > 0 }
+  role     = aws_iam_role.execution[each.key].id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
       Effect   = "Allow"
       Action   = "secretsmanager:GetSecretValue"
-      Resource = [for s in aws_secretsmanager_secret.s : s.arn]
+      Resource = each.value
     }]
   })
 }
 
 resource "aws_iam_role" "task" {
-  name_prefix        = "${var.name}-task-"
+  for_each           = toset(["api", "render"])
+  name_prefix        = "${var.name}-${each.key}-task-"
   assume_role_policy = data.aws_iam_policy_document.ecs_assume.json
 }
 
 resource "aws_iam_role_policy" "task_storage" {
-  role = aws_iam_role.task.id
+  for_each = aws_iam_role.task
+  role     = each.value.id
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
@@ -424,8 +438,8 @@ resource "aws_ecs_task_definition" "api" {
   network_mode             = "awsvpc"
   cpu                      = 1024
   memory                   = 2048
-  execution_role_arn       = aws_iam_role.execution.arn
-  task_role_arn            = aws_iam_role.task.arn
+  execution_role_arn       = aws_iam_role.execution["api"].arn
+  task_role_arn            = aws_iam_role.task["api"].arn
 
   container_definitions = jsonencode([{
     name         = "api"
@@ -447,7 +461,7 @@ resource "aws_ecs_task_definition" "console" {
   network_mode             = "awsvpc"
   cpu                      = 512
   memory                   = 1024
-  execution_role_arn       = aws_iam_role.execution.arn
+  execution_role_arn       = aws_iam_role.execution["console"].arn
 
   container_definitions = jsonencode([{
     name         = "console"
@@ -468,8 +482,8 @@ resource "aws_ecs_task_definition" "render" {
   network_mode             = "awsvpc"
   cpu                      = 4096
   memory                   = 8192
-  execution_role_arn       = aws_iam_role.execution.arn
-  task_role_arn            = aws_iam_role.task.arn
+  execution_role_arn       = aws_iam_role.execution["render"].arn
+  task_role_arn            = aws_iam_role.task["render"].arn
 
   container_definitions = jsonencode([{
     name        = "render"
@@ -627,7 +641,7 @@ resource "aws_ecs_service" "api" {
     container_port   = 8080
   }
 
-  depends_on = [aws_lb_listener_rule.route, aws_secretsmanager_secret_version.s, aws_iam_role_policy.execution_secrets]
+  depends_on = [aws_lb_listener_rule.route, aws_secretsmanager_secret_version.s, aws_iam_role_policy.execution_secrets["api"]]
 }
 
 resource "aws_ecs_service" "console" {
@@ -665,7 +679,7 @@ resource "aws_ecs_service" "render" {
     assign_public_ip = !var.static_egress
   }
 
-  depends_on = [aws_secretsmanager_secret_version.s, aws_iam_role_policy.execution_secrets]
+  depends_on = [aws_secretsmanager_secret_version.s, aws_iam_role_policy.execution_secrets["render"]]
 }
 
 # Scheduled jobs: EventBridge rules call the engine through an API destination that sends the shared secret.
