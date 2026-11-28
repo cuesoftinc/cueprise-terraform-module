@@ -1,0 +1,122 @@
+[
+  {
+    "name": "expire-stale-orders",
+    "schedule": "* * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "billing-run",
+    "schedule": "5 * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "dunning-run",
+    "schedule": "30 6 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "instalment-reminders",
+    "schedule": "0 5 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "booking-reminders",
+    "schedule": "20 * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "credit-sweep",
+    "schedule": "10 1 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "publish-due-posts",
+    "schedule": "* * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "run-media-jobs",
+    "schedule": "* * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "weekly-report-reminders",
+    "schedule": "*/15 * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "kyc-digest",
+    "schedule": "*/15 * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "check-channel-tokens",
+    "schedule": "17 4 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "account-deletions",
+    "schedule": "40 2 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "activity-retention",
+    "schedule": "50 3 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "expire-points",
+    "schedule": "15 0 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "run-recurring-expenses",
+    "schedule": "0 4 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "retry-posting-failures",
+    "schedule": "*/15 * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "learning-bridge-redeliver",
+    "schedule": "* * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "exchange-rates",
+    "schedule": "0 15 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "project-source-sync",
+    "schedule": "0 * * * *",
+    "timeout": 300
+  },
+  {
+    "name": "sync-bank-feeds",
+    "schedule": "0 */6 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "sync-post-metrics",
+    "schedule": "*/15 * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "record-retention",
+    "schedule": "55 3 * * *",
+    "timeout": 60
+  },
+  {
+    "name": "retry-einvoices",
+    "schedule": "*/15 * * * *",
+    "timeout": 60
+  },
+  {
+    "name": "sync-channel-analytics",
+    "schedule": "35 5 * * *",
+    "timeout": 60
+  }
+]
