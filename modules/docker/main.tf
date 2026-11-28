@@ -178,12 +178,7 @@ locals {
   }
 
   caddyfile = <<-EOT
-    {
-    %{if var.acme_email != ""~}
-      email ${var.acme_email}
-    %{endif~}
-    }
-
+    ${var.acme_email != "" ? "{\n  email ${var.acme_email}\n}\n" : ""}
     ${local.api_host} {
       @internal path /internal/*
       handle @internal {
