@@ -222,6 +222,9 @@ resource "google_redis_instance" "main" {
   connect_mode       = "PRIVATE_SERVICE_ACCESS"
   auth_enabled       = true
 
+  # The engine has no setting for Memorystore's private CA, so TLS stays off inside the private network.
+  transit_encryption_mode = "DISABLED"
+
   depends_on = [google_service_networking_connection.private_services]
 }
 
@@ -489,11 +492,12 @@ resource "google_cloud_run_v2_job" "render" {
   depends_on = [google_secret_manager_secret_version.s]
 }
 
-resource "google_cloud_run_v2_job_iam_member" "engine_runs_render" {
+resource "google_cloud_run_v2_job_iam_member" "engine" {
+  for_each = toset(["roles/run.jobsExecutorWithOverrides", "roles/run.viewer"])
   project  = var.project_id
   location = local.region
   name     = google_cloud_run_v2_job.render.name
-  role     = "roles/run.developer"
+  role     = each.key
   member   = "serviceAccount:${google_service_account.engine.email}"
 }
 

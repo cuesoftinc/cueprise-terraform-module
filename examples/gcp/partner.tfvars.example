@@ -1,0 +1,13 @@
+domain            = "example.com"
+image_tag         = "v1.0.0"
+console_image_tag = "sha-0000000"
+company_name      = "Example Stores Ltd"
+super_admin_email = "owner@example.com"
+project_id = "my-partner-project"
+region     = "us-central1"
+# license_key is read from TF_VAR_license_key; never write it here.
+
+partner_config = {
+  BREVO_FROM_EMAIL = "no-reply@example.com"
+}
+# Secrets also come from the environment: TF_VAR_partner_secrets='{"PAYSTACK_SECRET_KEY":"sk_live_..."}'
