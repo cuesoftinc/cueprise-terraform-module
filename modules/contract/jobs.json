@@ -118,5 +118,10 @@
     "name": "sync-channel-analytics",
     "schedule": "35 5 * * *",
     "timeout": 60
+  },
+  {
+    "name": "survey-retention",
+    "schedule": "50 3 * * *",
+    "timeout": 60
   }
 ]
