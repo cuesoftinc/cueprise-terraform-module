@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Daily survey retention job removes old survey contacts and comments
+
 ## [1.0.0] - 2026-11-28
 
 First release: Docker, Google Cloud, AWS and Azure modules for a partner Cueprise deploy.
